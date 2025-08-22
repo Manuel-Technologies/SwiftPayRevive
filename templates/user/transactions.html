@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction History - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1">Transaction History</h3>
+            <p class="text-muted mb-0">View and manage your transaction history</p>
+        </div>
+        <div class="text-end">
+            <a href="{{ url_for('user.account_statement') }}" class="btn btn-outline-primary">
+                <i class="fas fa-file-alt me-2"></i>Download Statement
+            </a>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label for="type" class="form-label">Transaction Type</label>
+                    <select class="form-select" id="type" name="type">
+                        <option value="">All Types</option>
+                        <option value="transfer" {{ 'selected' if transaction_type == 'transfer' }}>Transfers</option>
+                        <option value="deposit" {{ 'selected' if transaction_type == 'deposit' }}>Deposits</option>
+                        <option value="withdrawal" {{ 'selected' if transaction_type == 'withdrawal' }}>Withdrawals</option>
+                        <option value="referral_bonus" {{ 'selected' if transaction_type == 'referral_bonus' }}>Referral Bonus</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="status" class="form-label">Status</label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">All Status</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Pending</option>
+                        <option value="failed">Failed</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-4">
+                    <label for="date_range" class="form-label">Date Range</label>
+                    <select class="form-select" id="date_range">
+                        <option value="">All Time</option>
+                        <option value="today">Today</option>
+                        <option value="week">This Week</option>
+                        <option value="month">This Month</option>
+                        <option value="quarter">Last 3 Months</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter me-2"></i>Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Transaction Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-exchange-alt fa-2x text-primary mb-2"></i>
+                    <h6 class="card-title">Total Transfers</h6>
+                    <h5 class="text-primary" id="totalTransfers">-</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-arrow-down fa-2x text-success mb-2"></i>
+                    <h6 class="card-title">Total Received</h6>
+                    <h5 class="text-success" id="totalReceived">-</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-arrow-up fa-2x text-danger mb-2"></i>
+                    <h6 class="card-title">Total Sent</h6>
+                    <h5 class="text-danger" id="totalSent">-</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-chart-line fa-2x text-info mb-2"></i>
+                    <h6 class="card-title">Net Flow</h6>
+                    <h5 class="text-info" id="netFlow">-</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transactions List -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">
+                <i class="fas fa-history me-2"></i>Transactions
+                {% if transactions.total %}
+                <span class="badge bg-primary ms-2">{{ transactions.total }}</span>
+                {% endif %}
+            </h6>
+            
+            {% if transactions.items %}
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" onclick="exportTransactions('csv')">
+                    <i class="fas fa-file-csv me-1"></i>CSV
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="exportTransactions('pdf')">
+                    <i class="fas fa-file-pdf me-1"></i>PDF
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="card-body p-0">
+            {% if transactions.items %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in transactions.items %}
+                        <tr>
+                            <td>
+                                <div class="small">
+                                    {{ transaction.created_at.strftime('%d %b %Y') }}<br>
+                                    <span class="text-muted">{{ transaction.created_at.strftime('%I:%M %p') }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    {% if transaction.transaction_type == 'transfer' and transaction.from_user_id == user.id %}
+                                        <i class="fas fa-arrow-up text-danger me-2"></i>
+                                        <span class="small">Transfer Out</span>
+                                    {% elif transaction.transaction_type == 'transfer' and transaction.to_user_id == user.id %}
+                                        <i class="fas fa-arrow-down text-success me-2"></i>
+                                        <span class="small">Transfer In</span>
+                                    {% elif transaction.transaction_type == 'deposit' %}
+                                        <i class="fas fa-plus text-success me-2"></i>
+                                        <span class="small">Deposit</span>
+                                    {% elif transaction.transaction_type == 'withdrawal' %}
+                                        <i class="fas fa-minus text-danger me-2"></i>
+                                        <span class="small">Withdrawal</span>
+                                    {% elif transaction.transaction_type == 'referral_bonus' %}
+                                        <i class="fas fa-gift text-warning me-2"></i>
+                                        <span class="small">Referral</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="small">
+                                    {% if transaction.transaction_type == 'transfer' %}
+                                        {% if transaction.from_user_id == user.id %}
+                                            To: <strong>{{ transaction.receiver.username }}</strong>
+                                        {% else %}
+                                            From: <strong>{{ transaction.sender.username }}</strong>
+                                        {% endif %}
+                                    {% else %}
+                                        {{ transaction.description or transaction.transaction_type.replace('_', ' ').title() }}
+                                    {% endif %}
+                                    
+                                    {% if transaction.reference %}
+                                    <br><span class="text-muted">Ref: {{ transaction.reference[:12] }}...</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-bold
+                                    {% if transaction.transaction_type == 'transfer' and transaction.from_user_id == user.id %}
+                                        text-danger
+                                    {% elif transaction.transaction_type == 'withdrawal' %}
+                                        text-danger
+                                    {% else %}
+                                        text-success
+                                    {% endif %}">
+                                    {% if transaction.transaction_type == 'transfer' and transaction.from_user_id == user.id %}
+                                        -{{ transaction.amount|currency }}
+                                    {% elif transaction.transaction_type == 'withdrawal' %}
+                                        -{{ transaction.amount|currency }}
+                                    {% else %}
+                                        +{{ transaction.amount|currency }}
+                                    {% endif %}
+                                </div>
+                                {% if transaction.fees and transaction.fees > 0 %}
+                                <small class="text-muted">Fee: {{ transaction.fees|currency }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if transaction.status == 'completed' else ('warning' if transaction.status == 'pending' else 'danger') }}">
+                                    {{ transaction.status.title() }}
+                                </span>
+                                {% if transaction.is_flagged %}
+                                <br><span class="badge bg-warning text-dark small mt-1">Flagged</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    {% if transaction.status == 'completed' %}
+                                    <a href="{{ url_for('user.download_receipt', transaction_id=transaction.id) }}" 
+                                       class="btn btn-outline-primary btn-sm" target="_blank">
+                                        <i class="fas fa-receipt"></i>
+                                    </a>
+                                    {% endif %}
+                                    
+                                    <button type="button" class="btn btn-outline-info btn-sm" 
+                                            onclick="showTransactionDetails({{ transaction.id }})">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination -->
+            {% if transactions.pages > 1 %}
+            <div class="card-footer">
+                <nav aria-label="Transaction pagination">
+                    <ul class="pagination pagination-sm justify-content-center mb-0">
+                        {% if transactions.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('user.transactions', page=transactions.prev_num, type=transaction_type) }}">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for page_num in transactions.iter_pages() %}
+                            {% if page_num %}
+                                {% if page_num != transactions.page %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('user.transactions', page=page_num, type=transaction_type) }}">{{ page_num }}</a>
+                                </li>
+                                {% else %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ page_num }}</span>
+                                </li>
+                                {% endif %}
+                            {% else %}
+                                <li class="page-item disabled">
+                                    <span class="page-link">...</span>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if transactions.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('user.transactions', page=transactions.next_num, type=transaction_type) }}">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                
+                <div class="text-center mt-2">
+                    <small class="text-muted">
+                        Showing {{ transactions.per_page * (transactions.page - 1) + 1 }} to 
+                        {{ transactions.per_page * transactions.page if transactions.has_next else transactions.total }} 
+                        of {{ transactions.total }} transactions
+                    </small>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-history fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No transactions found</h5>
+                <p class="text-muted">
+                    {% if transaction_type or status %}
+                        No transactions match your current filters.
+                    {% else %}
+                        You haven't made any transactions yet.
+                    {% endif %}
+                </p>
+                {% if not transaction_type and not status %}
+                <a href="{{ url_for('user.transfer') }}" class="btn btn-primary">
+                    <i class="fas fa-paper-plane me-2"></i>Make Your First Transfer
+                </a>
+                {% else %}
+                <a href="{{ url_for('user.transactions') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-times me-2"></i>Clear Filters
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Transaction Details Modal -->
+<div class="modal fade" id="transactionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Transaction Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="transactionDetails">
+                <!-- Content will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Calculate and display statistics
+    function calculateStatistics() {
+        const transactions = {{ transactions.items|map(attribute='to_dict')|list|tojson }};
+        const userId = {{ user.id }};
+        
+        let totalTransfers = 0;
+        let totalReceived = 0;
+        let totalSent = 0;
+        
+        transactions.forEach(txn => {
+            if (txn.type === 'transfer') {
+                totalTransfers++;
+                if (txn.sender && txn.sender !== '{{ user.username }}') {
+                    totalReceived += txn.amount;
+                } else {
+                    totalSent += txn.amount;
+                }
+            } else if (txn.type === 'deposit' || txn.type === 'referral_bonus') {
+                totalReceived += txn.amount;
+            } else if (txn.type === 'withdrawal') {
+                totalSent += txn.amount;
+            }
+        });
+        
+        const netFlow = totalReceived - totalSent;
+        
+        document.getElementById('totalTransfers').textContent = totalTransfers.toLocaleString();
+        document.getElementById('totalReceived').textContent = formatCurrency(totalReceived);
+        document.getElementById('totalSent').textContent = formatCurrency(totalSent);
+        document.getElementById('netFlow').textContent = formatCurrency(netFlow);
+        document.getElementById('netFlow').className = netFlow >= 0 ? 'text-success' : 'text-danger';
+    }
+    
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('en-NG', {
+            style: 'currency',
+            currency: 'NGN',
+            minimumFractionDigits: 2
+        }).format(amount);
+    }
+    
+    function showTransactionDetails(transactionId) {
+        // In a real application, this would fetch transaction details from the server
+        const modal = new bootstrap.Modal(document.getElementById('transactionModal'));
+        document.getElementById('transactionDetails').innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading transaction details...</p>
+            </div>
+        `;
+        modal.show();
+        
+        // Simulate API call
+        setTimeout(() => {
+            document.getElementById('transactionDetails').innerHTML = `
+                <div class="row">
+                    <div class="col-6 text-muted">Transaction ID:</div>
+                    <div class="col-6">${transactionId}</div>
+                    <div class="col-6 text-muted">Date:</div>
+                    <div class="col-6">Loading...</div>
+                    <div class="col-6 text-muted">Status:</div>
+                    <div class="col-6"><span class="badge bg-success">Completed</span></div>
+                </div>
+                <hr>
+                <p class="text-muted small">Full transaction details would be loaded here in a production application.</p>
+            `;
+        }, 1000);
+    }
+    
+    function exportTransactions(format) {
+        const params = new URLSearchParams(window.location.search);
+        params.set('format', format);
+        
+        if (format === 'csv') {
+            // In a real app, this would trigger a CSV download
+            alert('CSV export would be triggered here');
+        } else if (format === 'pdf') {
+            // Redirect to PDF generation endpoint
+            window.open(`/user/account_statement?${params.toString()}`, '_blank');
+        }
+    }
+    
+    // Date range filter functionality
+    document.getElementById('date_range').addEventListener('change', function() {
+        const value = this.value;
+        const now = new Date();
+        let startDate, endDate = now;
+        
+        switch(value) {
+            case 'today':
+                startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                break;
+            case 'week':
+                startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                break;
+            case 'month':
+                startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                break;
+            case 'quarter':
+                startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+                break;
+            default:
+                return;
+        }
+        
+        // In a real app, you would add date inputs to the form and set their values
+        // For now, we'll just submit the form with the type filter
+        this.closest('form').submit();
+    });
+    
+    // Initialize statistics
+    calculateStatistics();
+    
+    // Auto-refresh every 30 seconds for pending transactions
+    setInterval(() => {
+        if (document.querySelector('.badge.bg-warning')) {
+            location.reload();
+        }
+    }, 30000);
+</script>
+{% endblock %}

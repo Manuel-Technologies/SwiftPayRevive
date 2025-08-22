@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+
+{% block title %}Add Funds - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h3 class="mb-1">Add Funds</h3>
+                    <p class="text-muted mb-0">Top up your SwiftPay wallet via bank transfer</p>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted d-block">Current Balance</small>
+                    <h5 class="text-primary mb-0">{{ user.balance|currency }}</h5>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">Funding Details</h6>
+                        </div>
+                        <div class="card-body">
+                            <form method="POST" id="fundingForm" class="needs-validation" novalidate>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                
+                                <div class="mb-4">
+                                    <label for="amount" class="form-label">Amount to Add (₦)</label>
+                                    <div class="input-group input-group-lg">
+                                        <span class="input-group-text">₦</span>
+                                        <input type="number" class="form-control" id="amount" name="amount" 
+                                               placeholder="0.00" min="100" max="1000000" step="0.01" required>
+                                        <div class="invalid-feedback">
+                                            Please enter an amount between ₦100 and ₦1,000,000.
+                                        </div>
+                                    </div>
+                                    <div class="form-text">
+                                        <small class="text-muted">
+                                            Minimum: ₦100 | Maximum: ₦1,000,000 per transaction
+                                        </small>
+                                    </div>
+                                </div>
+                                
+                                <!-- Quick Amount Buttons -->
+                                <div class="mb-4">
+                                    <label class="form-label">Quick Select</label>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button" class="btn btn-outline-primary btn-sm quick-amount" data-amount="1000">₦1,000</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm quick-amount" data-amount="5000">₦5,000</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm quick-amount" data-amount="10000">₦10,000</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm quick-amount" data-amount="25000">₦25,000</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm quick-amount" data-amount="50000">₦50,000</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm quick-amount" data-amount="100000">₦100,000</button>
+                                    </div>
+                                </div>
+                                
+                                <!-- Payment Method Info -->
+                                <div class="card bg-light mb-4">
+                                    <div class="card-body">
+                                        <h6 class="card-title">
+                                            <i class="fas fa-credit-card text-primary me-2"></i>Payment Method
+                                        </h6>
+                                        <p class="card-text mb-0">
+                                            You'll be redirected to our secure payment gateway powered by Paystack. 
+                                            You can pay using your debit card, bank transfer, or USSD.
+                                        </p>
+                                    </div>
+                                </div>
+                                
+                                <!-- Summary -->
+                                <div class="card border-primary mb-4" id="fundingSummary" style="display: none;">
+                                    <div class="card-body">
+                                        <h6 class="card-title text-primary">Funding Summary</h6>
+                                        <div class="row">
+                                            <div class="col-6 text-muted">Amount:</div>
+                                            <div class="col-6 fw-bold" id="summaryAmount">₦0.00</div>
+                                            <div class="col-6 text-muted">Processing Fee:</div>
+                                            <div class="col-6 text-success">Free</div>
+                                            <div class="col-6 text-muted">You'll Receive:</div>
+                                            <div class="col-6 fw-bold text-primary" id="summaryTotal">₦0.00</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-success btn-lg" id="proceedButton" disabled>
+                                        <i class="fas fa-arrow-right me-2"></i>Proceed to Payment
+                                    </button>
+                                    <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline-secondary">
+                                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <!-- Payment Security -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-shield-alt me-2"></i>Payment Security
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled small">
+                                <li class="mb-2">
+                                    <i class="fas fa-check text-success me-2"></i>
+                                    SSL encrypted transactions
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-bank text-primary me-2"></i>
+                                    PCI DSS compliant payment processing
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-clock text-warning me-2"></i>
+                                    Instant credit after successful payment
+                                </li>
+                                <li class="mb-0">
+                                    <i class="fas fa-receipt text-info me-2"></i>
+                                    Email receipt and SMS notification
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Supported Payment Methods -->
+                    <div class="card mt-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-credit-card me-2"></i>Accepted Payments
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 text-center">
+                                <div class="col-6">
+                                    <div class="p-2 border rounded">
+                                        <i class="fas fa-credit-card fa-2x text-primary mb-1"></i>
+                                        <br><small>Debit Cards</small>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-2 border rounded">
+                                        <i class="fas fa-university fa-2x text-success mb-1"></i>
+                                        <br><small>Bank Transfer</small>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-2 border rounded">
+                                        <i class="fas fa-mobile-alt fa-2x text-warning mb-1"></i>
+                                        <br><small>USSD</small>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-2 border rounded">
+                                        <i class="fas fa-qrcode fa-2x text-info mb-1"></i>
+                                        <br><small>QR Code</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Funding Limits -->
+                    <div class="card mt-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-info-circle me-2"></i>Funding Limits
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 small">
+                                <div class="col-6 text-muted">Minimum:</div>
+                                <div class="col-6 fw-semibold">₦100</div>
+                                
+                                <div class="col-6 text-muted">Maximum:</div>
+                                <div class="col-6 fw-semibold">₦1,000,000</div>
+                                
+                                <div class="col-6 text-muted">Daily Limit:</div>
+                                <div class="col-6 fw-semibold">₦5,000,000</div>
+                                
+                                <div class="col-6 text-muted">Processing Fee:</div>
+                                <div class="col-6 fw-semibold text-success">Free</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('en-NG', {
+            style: 'currency',
+            currency: 'NGN',
+            minimumFractionDigits: 2
+        }).format(amount);
+    }
+    
+    function updateSummary() {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const summary = document.getElementById('fundingSummary');
+        const proceedButton = document.getElementById('proceedButton');
+        
+        if (amount >= 100 && amount <= 1000000) {
+            document.getElementById('summaryAmount').textContent = formatCurrency(amount);
+            document.getElementById('summaryTotal').textContent = formatCurrency(amount);
+            summary.style.display = 'block';
+            proceedButton.disabled = false;
+            proceedButton.innerHTML = '<i class="fas fa-arrow-right me-2"></i>Proceed to Payment';
+        } else {
+            summary.style.display = 'none';
+            proceedButton.disabled = true;
+            if (amount > 0 && amount < 100) {
+                proceedButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Minimum ₦100';
+            } else if (amount > 1000000) {
+                proceedButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Maximum ₦1,000,000';
+            } else {
+                proceedButton.innerHTML = '<i class="fas fa-arrow-right me-2"></i>Enter Amount';
+            }
+        }
+    }
+    
+    // Amount input handler
+    document.getElementById('amount').addEventListener('input', updateSummary);
+    
+    // Quick amount buttons
+    document.querySelectorAll('.quick-amount').forEach(button => {
+        button.addEventListener('click', function() {
+            const amount = this.dataset.amount;
+            document.getElementById('amount').value = amount;
+            updateSummary();
+            
+            // Visual feedback
+            document.querySelectorAll('.quick-amount').forEach(btn => {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-outline-primary');
+            });
+            this.classList.remove('btn-outline-primary');
+            this.classList.add('btn-primary');
+        });
+    });
+    
+    // Auto-format amount input
+    document.getElementById('amount').addEventListener('blur', function() {
+        const value = parseFloat(this.value);
+        if (!isNaN(value)) {
+            this.value = value.toFixed(2);
+            updateSummary();
+        }
+    });
+    
+    // Form submission
+    document.getElementById('fundingForm').addEventListener('submit', function(e) {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        
+        if (amount < 100 || amount > 1000000) {
+            e.preventDefault();
+            alert('Please enter an amount between ₦100 and ₦1,000,000');
+            return;
+        }
+        
+        // Show loading state
+        const submitButton = this.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+        
+        // Confirm transaction
+        if (!confirm(`Add ${formatCurrency(amount)} to your SwiftPay wallet?\n\nYou'll be redirected to our secure payment gateway.`)) {
+            e.preventDefault();
+            submitButton.disabled = false;
+            submitButton.innerHTML = '<i class="fas fa-arrow-right me-2"></i>Proceed to Payment';
+        }
+    });
+    
+    // Form validation
+    (function() {
+        'use strict';
+        window.addEventListener('load', function() {
+            var forms = document.getElementsByClassName('needs-validation');
+            var validation = Array.prototype.filter.call(forms, function(form) {
+                form.addEventListener('submit', function(event) {
+                    if (form.checkValidity() === false) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+        }, false);
+    })();
+</script>
+{% endblock %}

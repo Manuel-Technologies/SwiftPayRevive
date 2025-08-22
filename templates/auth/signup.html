@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Sign Up - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <i class="fas fa-bolt text-warning fa-3x mb-3"></i>
+                        <h2 class="card-title text-primary fw-bold">Join SwiftPay</h2>
+                        <p class="text-muted">Create your account and start sending money instantly</p>
+                    </div>
+                    
+                    <form method="POST" class="needs-validation" novalidate>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="username" class="form-label">Username</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">
+                                            <i class="fas fa-user"></i>
+                                        </span>
+                                        <input type="text" class="form-control" id="username" name="username" 
+                                               placeholder="Choose a username" required minlength="3" maxlength="20">
+                                        <div class="invalid-feedback">
+                                            Username must be 3-20 characters long.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="email" class="form-label">Email Address</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">
+                                            <i class="fas fa-envelope"></i>
+                                        </span>
+                                        <input type="email" class="form-control" id="email" name="email" 
+                                               placeholder="your@email.com" required>
+                                        <div class="invalid-feedback">
+                                            Please provide a valid email address.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="phone_number" class="form-label">Phone Number <small class="text-muted">(Optional)</small></label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="fas fa-phone"></i>
+                                </span>
+                                <input type="tel" class="form-control" id="phone_number" name="phone_number" 
+                                       placeholder="08012345678" pattern="[0-9]{11}">
+                                <div class="invalid-feedback">
+                                    Please enter a valid Nigerian phone number (11 digits).
+                                </div>
+                            </div>
+                            <small class="form-text text-muted">Required for SMS notifications and OTP verification.</small>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="password" class="form-label">Password</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">
+                                            <i class="fas fa-lock"></i>
+                                        </span>
+                                        <input type="password" class="form-control" id="password" name="password" 
+                                               placeholder="Create a password" required minlength="8">
+                                        <div class="invalid-feedback">
+                                            Password must be at least 8 characters with uppercase, lowercase, and number.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="confirm_password" class="form-label">Confirm Password</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">
+                                            <i class="fas fa-lock"></i>
+                                        </span>
+                                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" 
+                                               placeholder="Confirm your password" required>
+                                        <div class="invalid-feedback">
+                                            Passwords do not match.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Password strength indicator -->
+                        <div class="mb-3">
+                            <div class="progress" style="height: 5px;">
+                                <div class="progress-bar" id="password-strength" role="progressbar" style="width: 0%"></div>
+                            </div>
+                            <small class="form-text" id="password-help">Password strength: <span id="strength-text">Enter password</span></small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="referral_code" class="form-label">Referral Code <small class="text-muted">(Optional)</small></label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="fas fa-gift"></i>
+                                </span>
+                                <input type="text" class="form-control" id="referral_code" name="referral_code" 
+                                       placeholder="Enter referral code" style="text-transform: uppercase;">
+                            </div>
+                            <small class="form-text text-success">
+                                <i class="fas fa-info-circle me-1"></i>
+                                You and your referrer both get ₦1,000 bonus when you use a referral code!
+                            </small>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="terms" name="terms" required>
+                                <label class="form-check-label" for="terms">
+                                    I agree to the <a href="#" class="text-decoration-none">Terms of Service</a> 
+                                    and <a href="#" class="text-decoration-none">Privacy Policy</a>
+                                </label>
+                                <div class="invalid-feedback">
+                                    You must agree to the terms and conditions.
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-100 py-2 mb-3">
+                            <i class="fas fa-user-plus me-2"></i>Create Account
+                        </button>
+                    </form>
+                    
+                    <div class="text-center">
+                        <p class="text-muted mb-0">
+                            Already have an account? 
+                            <a href="{{ url_for('auth.login') }}" class="text-decoration-none fw-semibold">
+                                Sign in here
+                            </a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function() {
+        'use strict';
+        window.addEventListener('load', function() {
+            var forms = document.getElementsByClassName('needs-validation');
+            var validation = Array.prototype.filter.call(forms, function(form) {
+                form.addEventListener('submit', function(event) {
+                    if (form.checkValidity() === false) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+        }, false);
+    })();
+    
+    // Password strength checker
+    function checkPasswordStrength(password) {
+        let score = 0;
+        let feedback = [];
+        
+        if (password.length >= 8) score += 25;
+        else feedback.push('At least 8 characters');
+        
+        if (/[a-z]/.test(password)) score += 25;
+        else feedback.push('Lowercase letter');
+        
+        if (/[A-Z]/.test(password)) score += 25;
+        else feedback.push('Uppercase letter');
+        
+        if (/[0-9]/.test(password)) score += 25;
+        else feedback.push('Number');
+        
+        return { score, feedback };
+    }
+    
+    document.getElementById('password').addEventListener('input', function() {
+        const password = this.value;
+        const { score, feedback } = checkPasswordStrength(password);
+        const progressBar = document.getElementById('password-strength');
+        const strengthText = document.getElementById('strength-text');
+        
+        progressBar.style.width = score + '%';
+        
+        if (score < 50) {
+            progressBar.className = 'progress-bar bg-danger';
+            strengthText.textContent = 'Weak';
+            strengthText.className = 'text-danger';
+        } else if (score < 75) {
+            progressBar.className = 'progress-bar bg-warning';
+            strengthText.textContent = 'Fair';
+            strengthText.className = 'text-warning';
+        } else if (score < 100) {
+            progressBar.className = 'progress-bar bg-info';
+            strengthText.textContent = 'Good';
+            strengthText.className = 'text-info';
+        } else {
+            progressBar.className = 'progress-bar bg-success';
+            strengthText.textContent = 'Strong';
+            strengthText.className = 'text-success';
+        }
+    });
+    
+    // Password confirmation validation
+    document.getElementById('confirm_password').addEventListener('input', function() {
+        const password = document.getElementById('password').value;
+        const confirmPassword = this.value;
+        
+        if (password !== confirmPassword) {
+            this.setCustomValidity('Passwords do not match');
+        } else {
+            this.setCustomValidity('');
+        }
+    });
+    
+    // Phone number formatting
+    document.getElementById('phone_number').addEventListener('input', function() {
+        let value = this.value.replace(/\D/g, '');
+        if (value.length > 11) value = value.slice(0, 11);
+        this.value = value;
+    });
+    
+    // Referral code formatting
+    document.getElementById('referral_code').addEventListener('input', function() {
+        this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    });
+</script>
+{% endblock %}

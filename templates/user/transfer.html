@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+
+{% block title %}Send Money - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h3 class="mb-1">Send Money</h3>
+                    <p class="text-muted mb-0">Transfer funds to another SwiftPay user</p>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted d-block">Available Balance</small>
+                    <h5 class="text-primary mb-0">{{ user.balance|currency }}</h5>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">Transfer Details</h6>
+                        </div>
+                        <div class="card-body">
+                            <form method="POST" id="transferForm" class="needs-validation" novalidate>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                
+                                <div class="mb-3">
+                                    <label for="account_number" class="form-label">Recipient Account Number</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">
+                                            <i class="fas fa-user"></i>
+                                        </span>
+                                        <input type="text" class="form-control" id="account_number" name="account_number" 
+                                               placeholder="Enter 10-digit account number" maxlength="10" required pattern="[0-9]{10}">
+                                        <button type="button" class="btn btn-outline-secondary" id="verifyAccount">
+                                            <i class="fas fa-search" id="verifyIcon"></i>
+                                        </button>
+                                        <div class="invalid-feedback">
+                                            Please enter a valid 10-digit account number.
+                                        </div>
+                                    </div>
+                                    <div id="accountInfo" class="mt-2" style="display: none;">
+                                        <div class="alert alert-success mb-0">
+                                            <i class="fas fa-check-circle me-2"></i>
+                                            <strong id="accountHolder"></strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="amount" class="form-label">Amount (₦)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₦</span>
+                                        <input type="number" class="form-control" id="amount" name="amount" 
+                                               placeholder="0.00" min="1" max="500000" step="0.01" required>
+                                        <div class="invalid-feedback">
+                                            Please enter a valid amount (₦1 - ₦500,000).
+                                        </div>
+                                    </div>
+                                    <div class="form-text">
+                                        <small class="text-muted">
+                                            Transfer fee: <span id="transferFee">₦0.00</span> | 
+                                            Total: <span id="totalAmount">₦0.00</span>
+                                        </small>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <label for="description" class="form-label">Description (Optional)</label>
+                                    <textarea class="form-control" id="description" name="description" rows="3" 
+                                              placeholder="What's this transfer for?" maxlength="200"></textarea>
+                                    <div class="form-text">
+                                        <small class="text-muted">0/200 characters</small>
+                                    </div>
+                                </div>
+                                
+                                <!-- Transfer Summary -->
+                                <div class="card bg-light mb-4" id="transferSummary" style="display: none;">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Transfer Summary</h6>
+                                        <div class="row">
+                                            <div class="col-6 small text-muted">Recipient:</div>
+                                            <div class="col-6 small fw-semibold" id="summaryRecipient">-</div>
+                                            <div class="col-6 small text-muted">Amount:</div>
+                                            <div class="col-6 small fw-semibold" id="summaryAmount">₦0.00</div>
+                                            <div class="col-6 small text-muted">Fee:</div>
+                                            <div class="col-6 small fw-semibold" id="summaryFee">₦0.00</div>
+                                            <div class="col-6 small text-muted">Total Deduction:</div>
+                                            <div class="col-6 small fw-bold text-primary" id="summaryTotal">₦0.00</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-primary btn-lg" id="sendButton" disabled>
+                                        <i class="fas fa-paper-plane me-2"></i>Send Money
+                                    </button>
+                                    <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline-secondary">
+                                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <!-- Quick Transfer Tips -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-lightbulb me-2"></i>Transfer Tips
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled small">
+                                <li class="mb-2">
+                                    <i class="fas fa-check text-success me-2"></i>
+                                    Double-check the recipient's account number
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-shield-alt text-primary me-2"></i>
+                                    All transfers are secured with OTP verification
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-clock text-warning me-2"></i>
+                                    Transfers are instant once verified
+                                </li>
+                                <li class="mb-0">
+                                    <i class="fas fa-receipt text-info me-2"></i>
+                                    You'll receive a receipt via email and SMS
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Transaction Limits -->
+                    <div class="card mt-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-info-circle me-2"></i>Transaction Limits
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 small">
+                                <div class="col-6 text-muted">Minimum:</div>
+                                <div class="col-6 fw-semibold">₦1.00</div>
+                                
+                                <div class="col-6 text-muted">Maximum:</div>
+                                <div class="col-6 fw-semibold">₦500,000</div>
+                                
+                                <div class="col-6 text-muted">Fee Rate:</div>
+                                <div class="col-6 fw-semibold">0.5% (₦5-₦100)</div>
+                                
+                                <div class="col-6 text-muted">Daily Limit:</div>
+                                <div class="col-6 fw-semibold">₦2,000,000</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let accountVerified = false;
+    let accountHolder = '';
+    
+    // Account verification
+    document.getElementById('verifyAccount').addEventListener('click', function() {
+        const accountNumber = document.getElementById('account_number').value;
+        const verifyIcon = document.getElementById('verifyIcon');
+        const accountInfo = document.getElementById('accountInfo');
+        const button = this;
+        
+        if (accountNumber.length !== 10) {
+            alert('Please enter a valid 10-digit account number');
+            return;
+        }
+        
+        // Show loading state
+        button.disabled = true;
+        verifyIcon.className = 'fas fa-spinner fa-spin';
+        
+        fetch('/user/verify_account', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': window.csrfToken
+            },
+            body: JSON.stringify({ account_number: accountNumber })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                accountVerified = true;
+                accountHolder = data.account_holder;
+                document.getElementById('accountHolder').textContent = data.account_holder;
+                accountInfo.style.display = 'block';
+                accountInfo.querySelector('.alert').className = 'alert alert-success mb-0';
+                updateTransferSummary();
+            } else {
+                accountVerified = false;
+                accountHolder = '';
+                document.getElementById('accountHolder').textContent = data.message;
+                accountInfo.style.display = 'block';
+                accountInfo.querySelector('.alert').className = 'alert alert-danger mb-0';
+                document.getElementById('transferSummary').style.display = 'none';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error verifying account. Please try again.');
+        })
+        .finally(() => {
+            button.disabled = false;
+            verifyIcon.className = 'fas fa-search';
+            updateSendButton();
+        });
+    });
+    
+    // Amount calculation
+    function calculateFee(amount) {
+        const fee = Math.max(Math.min(amount * 0.005, 100), 5); // 0.5%, min ₦5, max ₦100
+        return fee;
+    }
+    
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('en-NG', {
+            style: 'currency',
+            currency: 'NGN',
+            minimumFractionDigits: 2
+        }).format(amount);
+    }
+    
+    document.getElementById('amount').addEventListener('input', function() {
+        const amount = parseFloat(this.value) || 0;
+        const fee = amount > 0 ? calculateFee(amount) : 0;
+        const total = amount + fee;
+        
+        document.getElementById('transferFee').textContent = formatCurrency(fee);
+        document.getElementById('totalAmount').textContent = formatCurrency(total);
+        
+        updateTransferSummary();
+        updateSendButton();
+    });
+    
+    function updateTransferSummary() {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const fee = amount > 0 ? calculateFee(amount) : 0;
+        const total = amount + fee;
+        
+        if (amount > 0 && accountVerified) {
+            document.getElementById('summaryRecipient').textContent = accountHolder;
+            document.getElementById('summaryAmount').textContent = formatCurrency(amount);
+            document.getElementById('summaryFee').textContent = formatCurrency(fee);
+            document.getElementById('summaryTotal').textContent = formatCurrency(total);
+            document.getElementById('transferSummary').style.display = 'block';
+        } else {
+            document.getElementById('transferSummary').style.display = 'none';
+        }
+    }
+    
+    function updateSendButton() {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const sendButton = document.getElementById('sendButton');
+        const userBalance = {{ user.balance }};
+        const fee = amount > 0 ? calculateFee(amount) : 0;
+        const total = amount + fee;
+        
+        if (accountVerified && amount > 0 && amount <= 500000 && total <= userBalance) {
+            sendButton.disabled = false;
+            sendButton.innerHTML = '<i class="fas fa-paper-plane me-2"></i>Send Money';
+        } else {
+            sendButton.disabled = true;
+            if (!accountVerified) {
+                sendButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Verify Account First';
+            } else if (amount <= 0) {
+                sendButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Enter Amount';
+            } else if (amount > 500000) {
+                sendButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Amount Too High';
+            } else if (total > userBalance) {
+                sendButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Insufficient Balance';
+            }
+        }
+    }
+    
+    // Auto-verify account when number is entered
+    document.getElementById('account_number').addEventListener('input', function() {
+        accountVerified = false;
+        accountHolder = '';
+        document.getElementById('accountInfo').style.display = 'none';
+        document.getElementById('transferSummary').style.display = 'none';
+        updateSendButton();
+        
+        if (this.value.length === 10) {
+            setTimeout(() => {
+                document.getElementById('verifyAccount').click();
+            }, 500);
+        }
+    });
+    
+    // Character counter for description
+    document.getElementById('description').addEventListener('input', function() {
+        const maxLength = 200;
+        const currentLength = this.value.length;
+        const counter = this.parentNode.querySelector('.form-text small');
+        counter.textContent = `${currentLength}/${maxLength} characters`;
+        
+        if (currentLength > maxLength * 0.9) {
+            counter.classList.add('text-warning');
+        } else {
+            counter.classList.remove('text-warning');
+        }
+    });
+    
+    // Form validation
+    document.getElementById('transferForm').addEventListener('submit', function(e) {
+        if (!accountVerified) {
+            e.preventDefault();
+            alert('Please verify the recipient account first');
+            return;
+        }
+        
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const userBalance = {{ user.balance }};
+        const fee = calculateFee(amount);
+        const total = amount + fee;
+        
+        if (total > userBalance) {
+            e.preventDefault();
+            alert('Insufficient balance for this transaction');
+            return;
+        }
+        
+        // Show confirmation
+        if (!confirm(`Send ${formatCurrency(amount)} to ${accountHolder}?\nFee: ${formatCurrency(fee)}\nTotal deduction: ${formatCurrency(total)}`)) {
+            e.preventDefault();
+        }
+    });
+    
+    // Auto-format amount input
+    document.getElementById('amount').addEventListener('blur', function() {
+        const value = parseFloat(this.value);
+        if (!isNaN(value)) {
+            this.value = value.toFixed(2);
+        }
+    });
+</script>
+{% endblock %}

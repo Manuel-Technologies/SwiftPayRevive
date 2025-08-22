@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Transfer - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header text-center bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-shield-alt me-2"></i>Verify Your Transfer
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <i class="fas fa-mobile-alt fa-3x text-primary mb-3"></i>
+                        <p class="text-muted">
+                            We've sent a 6-digit verification code to your registered phone number.
+                            Please enter it below to complete your transfer.
+                        </p>
+                    </div>
+                    
+                    <!-- Transfer Summary -->
+                    <div class="card bg-light mb-4">
+                        <div class="card-body">
+                            <h6 class="card-title text-primary">Transfer Summary</h6>
+                            <div class="row">
+                                <div class="col-6 small text-muted">To:</div>
+                                <div class="col-6 small fw-bold">{{ recipient_name }}</div>
+                                <div class="col-6 small text-muted">Account:</div>
+                                <div class="col-6 small">{{ account_number }}</div>
+                                <div class="col-6 small text-muted">Amount:</div>
+                                <div class="col-6 small fw-bold text-success">{{ amount|currency }}</div>
+                                <div class="col-6 small text-muted">Fee:</div>
+                                <div class="col-6 small">{{ fees|currency }}</div>
+                                <div class="col-6 small text-muted">Total:</div>
+                                <div class="col-6 small fw-bold text-primary">{{ total_amount|currency }}</div>
+                            </div>
+                            {% if description %}
+                            <hr class="my-2">
+                            <small class="text-muted">
+                                <strong>Note:</strong> {{ description }}
+                            </small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <form method="POST" id="otpForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        
+                        <div class="mb-3">
+                            <label for="otp_code" class="form-label">Verification Code</label>
+                            <input type="text" class="form-control form-control-lg text-center" 
+                                   id="otp_code" name="otp_code" placeholder="000000" 
+                                   maxlength="6" pattern="[0-9]{6}" required autocomplete="off">
+                            <div class="form-text text-center">
+                                <small class="text-muted">Enter the 6-digit code sent to your phone</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 mb-3">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-check me-2"></i>Complete Transfer
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <div class="text-center">
+                        <p class="text-muted mb-2">Didn't receive the code?</p>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="resendOtp">
+                            <i class="fas fa-redo me-2"></i>Resend Code
+                        </button>
+                    </div>
+                    
+                    <!-- Timer -->
+                    <div class="text-center mt-3">
+                        <small class="text-muted">
+                            Code expires in: <span id="timer" class="fw-bold text-warning">10:00</span>
+                        </small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Security Notice -->
+            <div class="card mt-3 border-warning">
+                <div class="card-body text-center py-3">
+                    <small class="text-muted">
+                        <i class="fas fa-exclamation-triangle text-warning me-1"></i>
+                        Never share your OTP with anyone. SwiftPay will never ask for your OTP.
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let timeLeft = 600; // 10 minutes in seconds
+    let timerInterval;
+    
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            
+            document.getElementById('timer').textContent = 
+                `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                document.getElementById('timer').textContent = 'Expired';
+                document.getElementById('timer').className = 'fw-bold text-danger';
+                document.getElementById('otpForm').querySelector('button[type="submit"]').disabled = true;
+                alert('OTP has expired. Please start a new transfer.');
+                window.location.href = '/user/transfer';
+            } else if (timeLeft <= 120) { // Last 2 minutes
+                document.getElementById('timer').className = 'fw-bold text-danger';
+            }
+        }, 1000);
+    }
+    
+    // Start timer when page loads
+    startTimer();
+    
+    // Auto-format OTP input
+    document.getElementById('otp_code').addEventListener('input', function() {
+        this.value = this.value.replace(/\D/g, '');
+        
+        // Auto-submit when 6 digits are entered
+        if (this.value.length === 6) {
+            setTimeout(() => {
+                document.getElementById('otpForm').submit();
+            }, 500);
+        }
+    });
+    
+    // Resend OTP
+    document.getElementById('resendOtp').addEventListener('click', function() {
+        const button = this;
+        const originalText = button.innerHTML;
+        
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Sending...';
+        
+        fetch('/user/resend_otp', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': window.csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('New code sent successfully!');
+                // Reset timer
+                clearInterval(timerInterval);
+                timeLeft = 600;
+                document.getElementById('timer').className = 'fw-bold text-warning';
+                startTimer();
+            } else {
+                alert('Failed to resend code: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error resending code. Please try again.');
+        })
+        .finally(() => {
+            button.disabled = false;
+            button.innerHTML = originalText;
+        });
+    });
+    
+    // Focus on OTP input
+    document.getElementById('otp_code').focus();
+    
+    // Handle form submission
+    document.getElementById('otpForm').addEventListener('submit', function(e) {
+        const otpCode = document.getElementById('otp_code').value;
+        
+        if (otpCode.length !== 6) {
+            e.preventDefault();
+            alert('Please enter a 6-digit verification code');
+            return;
+        }
+        
+        // Show loading state
+        const submitButton = this.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+
+{% block title %}Withdraw Funds - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h3 class="mb-1">Withdraw Funds</h3>
+                    <p class="text-muted mb-0">Transfer money from your SwiftPay wallet to your bank account</p>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted d-block">Available Balance</small>
+                    <h5 class="text-primary mb-0">{{ user.balance|currency }}</h5>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">Withdrawal Details</h6>
+                        </div>
+                        <div class="card-body">
+                            <form method="POST" id="withdrawalForm" class="needs-validation" novalidate>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                
+                                <div class="mb-3">
+                                    <label for="amount" class="form-label">Withdrawal Amount (₦)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₦</span>
+                                        <input type="number" class="form-control" id="amount" name="amount" 
+                                               placeholder="0.00" min="500" max="{{ user.balance }}" step="0.01" required>
+                                        <div class="invalid-feedback">
+                                            Please enter a valid amount (₦500 - {{ user.balance|currency }}).
+                                        </div>
+                                    </div>
+                                    <div class="form-text">
+                                        <small class="text-muted">
+                                            Withdrawal fee: <span id="withdrawalFee">₦0.00</span> | 
+                                            You'll receive: <span id="netAmount">₦0.00</span>
+                                        </small>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="bank_code" class="form-label">Bank</label>
+                                    <select class="form-select" id="bank_code" name="bank_code" required>
+                                        <option value="">Select your bank</option>
+                                        {% for bank in banks %}
+                                        <option value="{{ bank.code }}">{{ bank.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <div class="invalid-feedback">
+                                        Please select your bank.
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="account_number" class="form-label">Account Number</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">
+                                            <i class="fas fa-university"></i>
+                                        </span>
+                                        <input type="text" class="form-control" id="account_number" name="account_number" 
+                                               placeholder="Enter your account number" maxlength="20" required>
+                                        <button type="button" class="btn btn-outline-secondary" id="verifyAccount">
+                                            <i class="fas fa-search" id="verifyIcon"></i>
+                                        </button>
+                                        <div class="invalid-feedback">
+                                            Please enter a valid account number.
+                                        </div>
+                                    </div>
+                                    <div id="accountInfo" class="mt-2" style="display: none;">
+                                        <div class="alert mb-0">
+                                            <strong id="accountName"></strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <input type="hidden" id="account_name" name="account_name">
+                                
+                                <!-- Withdrawal Summary -->
+                                <div class="card bg-light mb-4" id="withdrawalSummary" style="display: none;">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Withdrawal Summary</h6>
+                                        <div class="row">
+                                            <div class="col-6 small text-muted">Bank:</div>
+                                            <div class="col-6 small fw-semibold" id="summaryBank">-</div>
+                                            <div class="col-6 small text-muted">Account:</div>
+                                            <div class="col-6 small" id="summaryAccount">-</div>
+                                            <div class="col-6 small text-muted">Account Name:</div>
+                                            <div class="col-6 small fw-semibold" id="summaryAccountName">-</div>
+                                            <div class="col-6 small text-muted">Amount:</div>
+                                            <div class="col-6 small fw-semibold" id="summaryAmount">₦0.00</div>
+                                            <div class="col-6 small text-muted">Fee:</div>
+                                            <div class="col-6 small text-danger" id="summaryFee">₦0.00</div>
+                                            <div class="col-6 small text-muted">Net Amount:</div>
+                                            <div class="col-6 small fw-bold text-success" id="summaryNet">₦0.00</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-danger btn-lg" id="withdrawButton" disabled>
+                                        <i class="fas fa-money-bill-wave me-2"></i>Withdraw Funds
+                                    </button>
+                                    <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline-secondary">
+                                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <!-- Withdrawal Information -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-info-circle me-2"></i>Withdrawal Info
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled small">
+                                <li class="mb-2">
+                                    <i class="fas fa-clock text-warning me-2"></i>
+                                    Processing time: 5-15 minutes
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-shield-alt text-primary me-2"></i>
+                                    All withdrawals are processed securely
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-receipt text-info me-2"></i>
+                                    You'll receive an SMS and email confirmation
+                                </li>
+                                <li class="mb-0">
+                                    <i class="fas fa-history text-success me-2"></i>
+                                    Transaction history is always available
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Withdrawal Limits -->
+                    <div class="card mt-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-chart-bar me-2"></i>Withdrawal Limits
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 small">
+                                <div class="col-6 text-muted">Minimum:</div>
+                                <div class="col-6 fw-semibold">₦500</div>
+                                
+                                <div class="col-6 text-muted">Maximum:</div>
+                                <div class="col-6 fw-semibold">₦2,000,000</div>
+                                
+                                <div class="col-6 text-muted">Fee Rate:</div>
+                                <div class="col-6 fw-semibold">1% (₦50-₦500)</div>
+                                
+                                <div class="col-6 text-muted">Daily Limit:</div>
+                                <div class="col-6 fw-semibold">₦5,000,000</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Security Notice -->
+                    <div class="card mt-3 border-warning">
+                        <div class="card-body">
+                            <h6 class="text-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Security Notice
+                            </h6>
+                            <small class="text-muted">
+                                Always ensure your bank account details are correct. 
+                                Withdrawals to incorrect accounts cannot be reversed.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let accountVerified = false;
+    let verifiedAccountName = '';
+    const userBalance = {{ user.balance }};
+    
+    function calculateFee(amount) {
+        const fee = Math.max(Math.min(amount * 0.01, 500), 50); // 1%, min ₦50, max ₦500
+        return fee;
+    }
+    
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('en-NG', {
+            style: 'currency',
+            currency: 'NGN',
+            minimumFractionDigits: 2
+        }).format(amount);
+    }
+    
+    function updateCalculations() {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const fee = amount > 0 ? calculateFee(amount) : 0;
+        const netAmount = amount - fee;
+        
+        document.getElementById('withdrawalFee').textContent = formatCurrency(fee);
+        document.getElementById('netAmount').textContent = formatCurrency(netAmount);
+        
+        updateSummary();
+        updateWithdrawButton();
+    }
+    
+    function updateSummary() {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const bankSelect = document.getElementById('bank_code');
+        const accountNumber = document.getElementById('account_number').value;
+        const fee = amount > 0 ? calculateFee(amount) : 0;
+        const netAmount = amount - fee;
+        
+        if (amount > 0 && accountVerified && bankSelect.value) {
+            const bankName = bankSelect.options[bankSelect.selectedIndex].text;
+            
+            document.getElementById('summaryBank').textContent = bankName;
+            document.getElementById('summaryAccount').textContent = accountNumber;
+            document.getElementById('summaryAccountName').textContent = verifiedAccountName;
+            document.getElementById('summaryAmount').textContent = formatCurrency(amount);
+            document.getElementById('summaryFee').textContent = formatCurrency(fee);
+            document.getElementById('summaryNet').textContent = formatCurrency(netAmount);
+            
+            document.getElementById('withdrawalSummary').style.display = 'block';
+        } else {
+            document.getElementById('withdrawalSummary').style.display = 'none';
+        }
+    }
+    
+    function updateWithdrawButton() {
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const bankCode = document.getElementById('bank_code').value;
+        const accountNumber = document.getElementById('account_number').value;
+        const withdrawButton = document.getElementById('withdrawButton');
+        const fee = amount > 0 ? calculateFee(amount) : 0;
+        const totalDeduction = amount + fee;
+        
+        if (accountVerified && amount >= 500 && totalDeduction <= userBalance && bankCode && accountNumber) {
+            withdrawButton.disabled = false;
+            withdrawButton.innerHTML = '<i class="fas fa-money-bill-wave me-2"></i>Withdraw Funds';
+        } else {
+            withdrawButton.disabled = true;
+            if (!accountVerified) {
+                withdrawButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Verify Account First';
+            } else if (amount < 500) {
+                withdrawButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Minimum ₦500';
+            } else if (totalDeduction > userBalance) {
+                withdrawButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Insufficient Balance';
+            } else if (!bankCode) {
+                withdrawButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Select Bank';
+            } else {
+                withdrawButton.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Complete Form';
+            }
+        }
+    }
+    
+    // Event listeners
+    document.getElementById('amount').addEventListener('input', updateCalculations);
+    document.getElementById('bank_code').addEventListener('change', function() {
+        accountVerified = false;
+        verifiedAccountName = '';
+        document.getElementById('accountInfo').style.display = 'none';
+        updateSummary();
+        updateWithdrawButton();
+    });
+    
+    document.getElementById('account_number').addEventListener('input', function() {
+        accountVerified = false;
+        verifiedAccountName = '';
+        document.getElementById('accountInfo').style.display = 'none';
+        updateSummary();
+        updateWithdrawButton();
+    });
+    
+    // Account verification
+    document.getElementById('verifyAccount').addEventListener('click', function() {
+        const bankCode = document.getElementById('bank_code').value;
+        const accountNumber = document.getElementById('account_number').value;
+        const verifyIcon = document.getElementById('verifyIcon');
+        const accountInfo = document.getElementById('accountInfo');
+        const button = this;
+        
+        if (!bankCode) {
+            alert('Please select a bank first');
+            return;
+        }
+        
+        if (!accountNumber || accountNumber.length < 10) {
+            alert('Please enter a valid account number');
+            return;
+        }
+        
+        // Show loading state
+        button.disabled = true;
+        verifyIcon.className = 'fas fa-spinner fa-spin';
+        
+        // Simulate account verification (in real app, this would call the bank service)
+        setTimeout(() => {
+            // For demo purposes, we'll simulate a successful verification
+            // In production, this would call your bank verification API
+            accountVerified = true;
+            verifiedAccountName = 'JOHN SMITH DOE'; // This would come from the API
+            
+            document.getElementById('account_name').value = verifiedAccountName;
+            document.getElementById('accountName').textContent = verifiedAccountName;
+            accountInfo.style.display = 'block';
+            accountInfo.querySelector('.alert').className = 'alert alert-success mb-0';
+            
+            updateSummary();
+            updateWithdrawButton();
+            
+            button.disabled = false;
+            verifyIcon.className = 'fas fa-check';
+        }, 2000);
+    });
+    
+    // Form submission
+    document.getElementById('withdrawalForm').addEventListener('submit', function(e) {
+        if (!accountVerified) {
+            e.preventDefault();
+            alert('Please verify your account details first');
+            return;
+        }
+        
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const fee = calculateFee(amount);
+        const netAmount = amount - fee;
+        const totalDeduction = amount + fee;
+        
+        if (totalDeduction > userBalance) {
+            e.preventDefault();
+            alert('Insufficient balance for this withdrawal');
+            return;
+        }
+        
+        // Show confirmation
+        const bankName = document.getElementById('bank_code').options[document.getElementById('bank_code').selectedIndex].text;
+        const confirmMessage = `Withdraw ${formatCurrency(amount)} to ${verifiedAccountName} at ${bankName}?\n\nFee: ${formatCurrency(fee)}\nYou'll receive: ${formatCurrency(netAmount)}`;
+        
+        if (!confirm(confirmMessage)) {
+            e.preventDefault();
+        } else {
+            // Show loading state
+            const submitButton = this.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+        }
+    });
+    
+    // Auto-format amount input
+    document.getElementById('amount').addEventListener('blur', function() {
+        const value = parseFloat(this.value);
+        if (!isNaN(value)) {
+            this.value = value.toFixed(2);
+            updateCalculations();
+        }
+    });
+    
+    // Set maximum amount button
+    function setMaxAmount() {
+        const maxWithdrawable = userBalance - calculateFee(userBalance);
+        document.getElementById('amount').value = maxWithdrawable.toFixed(2);
+        updateCalculations();
+    }
+    
+    // Add max amount button to the amount input
+    const amountGroup = document.querySelector('#amount').closest('.input-group');
+    const maxButton = document.createElement('button');
+    maxButton.type = 'button';
+    maxButton.className = 'btn btn-outline-secondary';
+    maxButton.innerHTML = 'Max';
+    maxButton.onclick = setMaxAmount;
+    amountGroup.appendChild(maxButton);
+</script>
+{% endblock %}

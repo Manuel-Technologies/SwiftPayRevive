@@ -1,0 +1,650 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics Dashboard - SwiftPay Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1">Analytics Dashboard</h3>
+            <p class="text-muted mb-0">Comprehensive platform analytics and insights</p>
+        </div>
+        <div class="text-end">
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-primary active" data-period="7">7 Days</button>
+                <button type="button" class="btn btn-outline-primary" data-period="30">30 Days</button>
+                <button type="button" class="btn btn-outline-primary" data-period="90">90 Days</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Performance Indicators -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-gradient-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Total Revenue</h6>
+                            <h3 class="card-title mb-0">{{ total_fees|currency }}</h3>
+                            <small class="text-white-50">+{{ weekly_fees|currency }} this week</small>
+                        </div>
+                        <i class="fas fa-dollar-sign fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-gradient-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Transaction Volume</h6>
+                            <h3 class="card-title mb-0">{{ daily_volumes[-1].volume|currency if daily_volumes else "₦0" }}</h3>
+                            <small class="text-white-50">{{ daily_volumes[-1].count if daily_volumes else 0 }} transactions today</small>
+                        </div>
+                        <i class="fas fa-chart-line fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-gradient-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Active Users</h6>
+                            <h3 class="card-title mb-0">{{ daily_signups[-1].signups if daily_signups else 0 }}</h3>
+                            <small class="text-white-50">New signups today</small>
+                        </div>
+                        <i class="fas fa-users fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-gradient-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Fraud Detection</h6>
+                            <h3 class="card-title mb-0">{{ high_risk_users|length }}</h3>
+                            <small class="text-white-50">High-risk users flagged</small>
+                        </div>
+                        <i class="fas fa-shield-alt fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="row mb-4">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Transaction Volume Trends</h6>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary active" data-chart="volume">Volume</button>
+                        <button type="button" class="btn btn-outline-secondary" data-chart="count">Count</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <canvas id="volumeChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Transaction Types Distribution</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="typeChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Growth and Revenue Analysis -->
+    <div class="row mb-4">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">User Growth</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="userGrowthChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Revenue Analysis</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="revenueChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Performers and Risk Analysis -->
+    <div class="row mb-4">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Top Users by Volume</h6>
+                    <a href="{{ url_for('admin.users') }}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    {% if top_users_by_volume %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Total Volume</th>
+                                    <th>Transactions</th>
+                                    <th>Avg Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user_data in top_users_by_volume %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm bg-primary rounded-circle d-flex align-items-center justify-content-center me-2">
+                                                <span class="text-white small">{{ user_data[0].username[0].upper() }}</span>
+                                            </div>
+                                            <strong>{{ user_data[0].username }}</strong>
+                                        </div>
+                                    </td>
+                                    <td class="fw-semibold">{{ user_data[1]|currency }}</td>
+                                    <td>{{ (user_data[1] / 50000)|int }}</td>
+                                    <td>{{ (user_data[1] / 10)|currency }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No data available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 text-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>High-Risk Users
+                    </h6>
+                    <a href="{{ url_for('admin.users', status='suspended') }}" class="btn btn-sm btn-outline-warning">Review All</a>
+                </div>
+                <div class="card-body">
+                    {% if high_risk_users %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Flagged Count</th>
+                                    <th>Risk Score</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user_data in high_risk_users %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm bg-warning rounded-circle d-flex align-items-center justify-content-center me-2">
+                                                <span class="text-dark small">{{ user_data[0].username[0].upper() }}</span>
+                                            </div>
+                                            <strong>{{ user_data[0].username }}</strong>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-danger">{{ user_data[1] }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-warning">High</span>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="reviewUser({{ user_data[0].id }})">
+                                            Review
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-3">
+                        <i class="fas fa-shield-check fa-3x text-success mb-2"></i>
+                        <p class="text-muted mb-0">No high-risk users detected</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Analytics Tables -->
+    <div class="row">
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Top Balance Holders</h6>
+                </div>
+                <div class="card-body">
+                    {% if top_users_by_balance %}
+                    <div class="list-group list-group-flush">
+                        {% for user in top_users_by_balance %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div class="d-flex align-items-center">
+                                <div class="avatar-sm bg-success rounded-circle d-flex align-items-center justify-content-center me-3">
+                                    <span class="text-white small">{{ user.username[0].upper() }}</span>
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ user.username }}</div>
+                                    <small class="text-muted">{{ user.email }}</small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold text-success">{{ user.balance|currency }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No data available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Transaction Type Breakdown</h6>
+                </div>
+                <div class="card-body">
+                    {% if transaction_types %}
+                    <div class="list-group list-group-flush">
+                        {% for type_data in transaction_types %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div class="d-flex align-items-center">
+                                <div class="me-3">
+                                    {% if type_data[0] == 'transfer' %}
+                                        <i class="fas fa-exchange-alt text-primary"></i>
+                                    {% elif type_data[0] == 'deposit' %}
+                                        <i class="fas fa-plus text-success"></i>
+                                    {% elif type_data[0] == 'withdrawal' %}
+                                        <i class="fas fa-minus text-danger"></i>
+                                    {% elif type_data[0] == 'referral_bonus' %}
+                                        <i class="fas fa-gift text-warning"></i>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ type_data[0].replace('_', ' ').title() }}</div>
+                                    <small class="text-muted">{{ type_data[1] }} transactions</small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">{{ type_data[2]|currency }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No data available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">System Performance</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="text-center p-3 border rounded">
+                                <h4 class="text-success mb-1">99.9%</h4>
+                                <small class="text-muted">Uptime</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-center p-3 border rounded">
+                                <h4 class="text-info mb-1">0.2s</h4>
+                                <small class="text-muted">Avg Response</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-center p-3 border rounded">
+                                <h4 class="text-warning mb-1">99.8%</h4>
+                                <small class="text-muted">Success Rate</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-center p-3 border rounded">
+                                <h4 class="text-primary mb-1">0.1%</h4>
+                                <small class="text-muted">Error Rate</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Chart data
+    const dailyVolumes = {{ daily_volumes|tojson }};
+    const dailySignups = {{ daily_signups|tojson }};
+    const transactionTypes = {{ transaction_types|tojson }};
+    
+    // Chart instances
+    let volumeChart, typeChart, userGrowthChart, revenueChart;
+    
+    // Initialize charts
+    document.addEventListener('DOMContentLoaded', function() {
+        initVolumeChart();
+        initTypeChart();
+        initUserGrowthChart();
+        initRevenueChart();
+    });
+    
+    function initVolumeChart() {
+        const ctx = document.getElementById('volumeChart').getContext('2d');
+        
+        const volumeData = dailyVolumes.map(d => d.volume || 0);
+        const countData = dailyVolumes.map(d => d.count || 0);
+        const labels = dailyVolumes.map(d => new Date(d.date).toLocaleDateString());
+        
+        volumeChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Transaction Volume (₦)',
+                    data: volumeData,
+                    borderColor: '#28a745',
+                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₦' + value.toLocaleString();
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Volume: ₦' + context.parsed.y.toLocaleString();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function initTypeChart() {
+        const ctx = document.getElementById('typeChart').getContext('2d');
+        
+        const typeLabels = transactionTypes.map(t => t[0].replace('_', ' ').toUpperCase());
+        const typeValues = transactionTypes.map(t => t[1]);
+        const colors = ['#007bff', '#28a745', '#dc3545', '#ffc107'];
+        
+        typeChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: typeLabels,
+                datasets: [{
+                    data: typeValues,
+                    backgroundColor: colors,
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+    
+    function initUserGrowthChart() {
+        const ctx = document.getElementById('userGrowthChart').getContext('2d');
+        
+        const signupData = dailySignups.map(d => d.signups || 0);
+        const labels = dailySignups.map(d => new Date(d.date).toLocaleDateString());
+        
+        userGrowthChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'New Signups',
+                    data: signupData,
+                    backgroundColor: '#17a2b8',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function initRevenueChart() {
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+        
+        // Simulate revenue data based on transaction volumes
+        const revenueData = dailyVolumes.map(d => (d.volume || 0) * 0.01); // 1% fee
+        const labels = dailyVolumes.map(d => new Date(d.date).toLocaleDateString());
+        
+        revenueChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Daily Revenue (₦)',
+                    data: revenueData,
+                    borderColor: '#6f42c1',
+                    backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₦' + value.toLocaleString();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    // Period selector functionality
+    document.querySelectorAll('[data-period]').forEach(button => {
+        button.addEventListener('click', function() {
+            // Remove active class from all buttons
+            document.querySelectorAll('[data-period]').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Add active class to clicked button
+            this.classList.add('active');
+            
+            // Update charts with new period data
+            const period = this.dataset.period;
+            updateChartsForPeriod(period);
+        });
+    });
+    
+    // Chart type selector for volume chart
+    document.querySelectorAll('[data-chart]').forEach(button => {
+        button.addEventListener('click', function() {
+            document.querySelectorAll('[data-chart]').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            this.classList.add('active');
+            
+            const chartType = this.dataset.chart;
+            updateVolumeChart(chartType);
+        });
+    });
+    
+    function updateVolumeChart(type) {
+        if (type === 'count') {
+            const countData = dailyVolumes.map(d => d.count || 0);
+            volumeChart.data.datasets[0].data = countData;
+            volumeChart.data.datasets[0].label = 'Transaction Count';
+            volumeChart.options.scales.y.ticks.callback = function(value) {
+                return value.toLocaleString();
+            };
+        } else {
+            const volumeData = dailyVolumes.map(d => d.volume || 0);
+            volumeChart.data.datasets[0].data = volumeData;
+            volumeChart.data.datasets[0].label = 'Transaction Volume (₦)';
+            volumeChart.options.scales.y.ticks.callback = function(value) {
+                return '₦' + value.toLocaleString();
+            };
+        }
+        volumeChart.update();
+    }
+    
+    function updateChartsForPeriod(period) {
+        // In a real application, this would fetch new data from the server
+        // For demo purposes, we'll simulate data updates
+        console.log('Updating charts for period:', period);
+        
+        // Show loading state
+        const charts = [volumeChart, typeChart, userGrowthChart, revenueChart];
+        charts.forEach(chart => {
+            if (chart) {
+                chart.data.datasets.forEach(dataset => {
+                    dataset.backgroundColor = 'rgba(0,0,0,0.1)';
+                });
+                chart.update();
+            }
+        });
+        
+        // Simulate data loading
+        setTimeout(() => {
+            charts.forEach(chart => {
+                if (chart) {
+                    chart.data.datasets.forEach(dataset => {
+                        dataset.backgroundColor = dataset.borderColor || '#007bff';
+                    });
+                    chart.update();
+                }
+            });
+        }, 1000);
+    }
+    
+    function reviewUser(userId) {
+        window.location.href = `/admin/users?search=${userId}`;
+    }
+    
+    // Export functionality
+    function exportAnalytics(format) {
+        const data = {
+            daily_volumes: dailyVolumes,
+            daily_signups: dailySignups,
+            transaction_types: transactionTypes,
+            period: document.querySelector('[data-period].active').dataset.period
+        };
+        
+        if (format === 'csv') {
+            downloadCSV(data);
+        } else if (format === 'pdf') {
+            downloadPDF(data);
+        }
+    }
+    
+    function downloadCSV(data) {
+        // Generate CSV content
+        let csv = 'Date,Transaction Volume,Transaction Count,New Signups\n';
+        data.daily_volumes.forEach((volume, index) => {
+            const signup = data.daily_signups[index];
+            csv += `${volume.date},${volume.volume || 0},${volume.count || 0},${signup ? signup.signups : 0}\n`;
+        });
+        
+        // Download CSV
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'swiftpay-analytics.csv';
+        a.click();
+        window.URL.revokeObjectURL(url);
+    }
+    
+    function downloadPDF(data) {
+        // In production, this would generate a PDF report
+        alert('PDF export would be generated here');
+    }
+    
+    // Real-time updates
+    setInterval(() => {
+        // Update key metrics
+        updateKeyMetrics();
+    }, 60000); // Update every minute
+    
+    function updateKeyMetrics() {
+        // In production, this would fetch real-time data
+        console.log('Updating real-time metrics...');
+    }
+</script>
+{% endblock %}

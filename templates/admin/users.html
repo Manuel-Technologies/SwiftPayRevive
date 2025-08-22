@@ -1,0 +1,455 @@
+{% extends "base.html" %}
+
+{% block title %}User Management - SwiftPay Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1">User Management</h3>
+            <p class="text-muted mb-0">Manage and monitor user accounts</p>
+        </div>
+        <div class="text-end">
+            <span class="badge bg-primary">{{ users.total }} Total Users</span>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="search" class="form-label">Search Users</label>
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control" id="search" name="search" 
+                               value="{{ search }}" placeholder="Username, email, or account number">
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="status" class="form-label">Status</label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">All Status</option>
+                        <option value="active" {{ 'selected' if status_filter == 'active' }}>Active</option>
+                        <option value="suspended" {{ 'selected' if status_filter == 'suspended' }}>Suspended</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="sort" class="form-label">Sort By</label>
+                    <select class="form-select" id="sort" name="sort">
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                        <option value="balance_high">Highest Balance</option>
+                        <option value="balance_low">Lowest Balance</option>
+                        <option value="name">Name A-Z</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter me-2"></i>Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">
+                <i class="fas fa-users me-2"></i>Users
+                {% if search or status_filter %}
+                <span class="badge bg-secondary ms-2">Filtered</span>
+                {% endif %}
+            </h6>
+            
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" onclick="exportUsers('csv')">
+                    <i class="fas fa-file-csv me-1"></i>Export CSV
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="exportUsers('excel')">
+                    <i class="fas fa-file-excel me-1"></i>Export Excel
+                </button>
+            </div>
+        </div>
+        
+        <div class="card-body p-0">
+            {% if users.items %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>User</th>
+                            <th>Contact</th>
+                            <th>Account</th>
+                            <th>Balance</th>
+                            <th>Activity</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users.items %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar-sm bg-primary rounded-circle d-flex align-items-center justify-content-center me-3">
+                                        <span class="text-white fw-bold">{{ user.username[0].upper() }}</span>
+                                    </div>
+                                    <div>
+                                        <div class="fw-semibold">{{ user.username }}</div>
+                                        <small class="text-muted">ID: {{ user.id }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <div class="small">{{ user.email }}</div>
+                                    {% if user.phone_number %}
+                                    <div class="small text-muted">{{ user.phone_number }}</div>
+                                    {% else %}
+                                    <div class="small text-muted">No phone</div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <div class="fw-semibold">{{ user.account_number }}</div>
+                                    <small class="text-muted">
+                                        Ref: {{ user.referral_code }}
+                                        {% if user.referred_by %}
+                                        <br>Referred by: {{ user.referred_by }}
+                                        {% endif %}
+                                    </small>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-{{ 'success' if user.balance > 0 else 'muted' }}">
+                                    {{ user.balance|currency }}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="small">
+                                    <div>Joined: {{ user.created_at.strftime('%d %b %Y') }}</div>
+                                    <div class="text-muted">
+                                        Last login: 
+                                        {% if user.last_login %}
+                                            {{ user.last_login.strftime('%d %b %Y') }}
+                                        {% else %}
+                                            Never
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <span class="badge bg-{{ 'danger' if user.is_suspended else 'success' }}">
+                                        {{ 'Suspended' if user.is_suspended else 'Active' }}
+                                    </span>
+                                    {% if user.is_verified %}
+                                    <br><span class="badge bg-info small mt-1">Verified</span>
+                                    {% endif %}
+                                    {% if user.failed_login_attempts > 0 %}
+                                    <br><span class="badge bg-warning small mt-1">{{ user.failed_login_attempts }} failed logins</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-info" onclick="viewUser({{ user.id }})">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    
+                                    <form method="POST" action="{{ url_for('admin.toggle_user_suspension', user_id=user.id) }}" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-outline-{{ 'success' if user.is_suspended else 'warning' }}" 
+                                                onclick="return confirm('{{ 'Reactivate' if user.is_suspended else 'Suspend' }} user {{ user.username }}?')">
+                                            <i class="fas fa-{{ 'play' if user.is_suspended else 'pause' }}"></i>
+                                        </button>
+                                    </form>
+                                    
+                                    <button type="button" class="btn btn-outline-primary" onclick="adjustBalance({{ user.id }}, '{{ user.username }}', {{ user.balance }})">
+                                        <i class="fas fa-coins"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination -->
+            {% if users.pages > 1 %}
+            <div class="card-footer">
+                <nav aria-label="User pagination">
+                    <ul class="pagination pagination-sm justify-content-center mb-0">
+                        {% if users.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('admin.users', page=users.prev_num, search=search, status=status_filter) }}">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for page_num in users.iter_pages() %}
+                            {% if page_num %}
+                                {% if page_num != users.page %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('admin.users', page=page_num, search=search, status=status_filter) }}">{{ page_num }}</a>
+                                </li>
+                                {% else %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ page_num }}</span>
+                                </li>
+                                {% endif %}
+                            {% else %}
+                                <li class="page-item disabled">
+                                    <span class="page-link">...</span>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if users.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('admin.users', page=users.next_num, search=search, status=status_filter) }}">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                
+                <div class="text-center mt-2">
+                    <small class="text-muted">
+                        Showing {{ users.per_page * (users.page - 1) + 1 }} to 
+                        {{ users.per_page * users.page if users.has_next else users.total }} 
+                        of {{ users.total }} users
+                    </small>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-users fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No users found</h5>
+                <p class="text-muted">
+                    {% if search or status_filter %}
+                        No users match your current filters.
+                    {% else %}
+                        No users registered yet.
+                    {% endif %}
+                </p>
+                {% if search or status_filter %}
+                <a href="{{ url_for('admin.users') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-times me-2"></i>Clear Filters
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- User Details Modal -->
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">User Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="userDetails">
+                <!-- Content will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Balance Adjustment Modal -->
+<div class="modal fade" id="balanceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Adjust Balance</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="balanceForm" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">User</label>
+                        <input type="text" class="form-control" id="balanceUsername" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Current Balance</label>
+                        <input type="text" class="form-control" id="currentBalance" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="adjustmentType" class="form-label">Adjustment Type</label>
+                        <select class="form-select" id="adjustmentType" required>
+                            <option value="">Select action</option>
+                            <option value="add">Add Funds</option>
+                            <option value="deduct">Deduct Funds</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">Amount (₦)</label>
+                        <input type="number" class="form-control" id="amount" name="amount" 
+                               min="0" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="reason" class="form-label">Reason</label>
+                        <textarea class="form-control" id="reason" name="reason" rows="3" 
+                                  placeholder="Explain the reason for this adjustment" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Apply Adjustment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function viewUser(userId) {
+        const modal = new bootstrap.Modal(document.getElementById('userModal'));
+        document.getElementById('userDetails').innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading user details...</p>
+            </div>
+        `;
+        modal.show();
+        
+        // Simulate loading user details
+        setTimeout(() => {
+            document.getElementById('userDetails').innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Account Information</h6>
+                        <dl class="row">
+                            <dt class="col-sm-4">User ID:</dt>
+                            <dd class="col-sm-8">${userId}</dd>
+                            <dt class="col-sm-4">Status:</dt>
+                            <dd class="col-sm-8"><span class="badge bg-success">Active</span></dd>
+                            <dt class="col-sm-4">Verified:</dt>
+                            <dd class="col-sm-8">Yes</dd>
+                        </dl>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Activity Summary</h6>
+                        <dl class="row">
+                            <dt class="col-sm-6">Total Transactions:</dt>
+                            <dd class="col-sm-6">Loading...</dd>
+                            <dt class="col-sm-6">Total Volume:</dt>
+                            <dd class="col-sm-6">Loading...</dd>
+                            <dt class="col-sm-6">Risk Score:</dt>
+                            <dd class="col-sm-6"><span class="badge bg-success">Low</span></dd>
+                        </dl>
+                    </div>
+                </div>
+                <hr>
+                <h6>Recent Transactions</h6>
+                <p class="text-muted">Recent transaction history would be displayed here...</p>
+            `;
+        }, 1000);
+    }
+    
+    function adjustBalance(userId, username, currentBalance) {
+        const modal = new bootstrap.Modal(document.getElementById('balanceModal'));
+        
+        document.getElementById('balanceUsername').value = username;
+        document.getElementById('currentBalance').value = new Intl.NumberFormat('en-NG', {
+            style: 'currency',
+            currency: 'NGN'
+        }).format(currentBalance);
+        
+        // Update form action
+        const form = document.getElementById('balanceForm');
+        document.getElementById('adjustmentType').addEventListener('change', function() {
+            if (this.value === 'add') {
+                form.action = '/admin/users/' + userId + '/add_balance';
+            } else if (this.value === 'deduct') {
+                form.action = '/admin/users/' + userId + '/deduct_balance';
+            }
+        });
+        
+        modal.show();
+    }
+    
+    function exportUsers(format) {
+        const params = new URLSearchParams(window.location.search);
+        params.set('format', format);
+        
+        if (format === 'csv') {
+            alert('CSV export would be triggered here');
+        } else if (format === 'excel') {
+            alert('Excel export would be triggered here');
+        }
+    }
+    
+    // Real-time search
+    let searchTimeout;
+    document.getElementById('search').addEventListener('input', function() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            // In production, this could trigger an AJAX search
+            console.log('Searching for:', this.value);
+        }, 300);
+    });
+    
+    // Auto-refresh for real-time updates
+    setInterval(() => {
+        // Check for updates every 30 seconds
+        // In production, this could fetch updated user statuses
+        console.log('Checking for user updates...');
+    }, 30000);
+    
+    // Bulk actions
+    function initBulkActions() {
+        const selectAllCheckbox = document.createElement('input');
+        selectAllCheckbox.type = 'checkbox';
+        selectAllCheckbox.className = 'form-check-input';
+        selectAllCheckbox.addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('tbody input[type="checkbox"]');
+            checkboxes.forEach(cb => cb.checked = this.checked);
+        });
+        
+        // Add to header
+        const firstTh = document.querySelector('thead th');
+        if (firstTh) {
+            firstTh.insertBefore(selectAllCheckbox, firstTh.firstChild);
+        }
+        
+        // Add checkboxes to each row
+        document.querySelectorAll('tbody tr').forEach(row => {
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'form-check-input';
+            checkbox.value = row.dataset.userId;
+            
+            const firstTd = row.querySelector('td');
+            if (firstTd) {
+                firstTd.insertBefore(checkbox, firstTd.firstChild);
+            }
+        });
+    }
+    
+    // Initialize bulk actions if needed
+    // initBulkActions();
+</script>
+{% endblock %}

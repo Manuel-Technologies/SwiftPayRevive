@@ -1,0 +1,422 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1">Admin Dashboard</h3>
+            <p class="text-muted mb-0">System overview and management</p>
+        </div>
+        <div class="text-end">
+            <span class="badge bg-success">System Online</span>
+        </div>
+    </div>
+
+    <!-- System Alerts -->
+    {% if alerts %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for alert in alerts %}
+            <div class="alert alert-{{ alert.type }} alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                {{ alert.message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Key Metrics -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Total Users</h6>
+                            <h3 class="card-title mb-0">{{ total_users:,d }}</h3>
+                            <small class="text-white-50">{{ active_users:,d }} active this month</small>
+                        </div>
+                        <i class="fas fa-users fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Total Volume</h6>
+                            <h3 class="card-title mb-0">{{ total_volume|currency }}</h3>
+                            <small class="text-white-50">{{ today_volume|currency }} today</small>
+                        </div>
+                        <i class="fas fa-chart-line fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Transactions</h6>
+                            <h3 class="card-title mb-0">{{ total_transactions:,d }}</h3>
+                            <small class="text-white-50">{{ today_transactions:,d }} today</small>
+                        </div>
+                        <i class="fas fa-exchange-alt fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Pending Review</h6>
+                            <h3 class="card-title mb-0">{{ pending_transactions:,d }}</h3>
+                            <small class="text-white-50">{{ high_risk_transactions|length }} high-risk</small>
+                        </div>
+                        <i class="fas fa-clock fa-3x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Status Overview -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Transaction Status Distribution</h6>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary active" data-period="today">Today</button>
+                        <button type="button" class="btn btn-outline-secondary" data-period="week">Week</button>
+                        <button type="button" class="btn btn-outline-secondary" data-period="month">Month</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <canvas id="transactionChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Today's Summary</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 text-center">
+                        <div class="col-6">
+                            <div class="border rounded p-3">
+                                <h4 class="text-success mb-1">{{ completed_transactions:,d }}</h4>
+                                <small class="text-muted">Completed</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3">
+                                <h4 class="text-warning mb-1">{{ pending_transactions:,d }}</h4>
+                                <small class="text-muted">Pending</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3">
+                                <h4 class="text-danger mb-1">{{ failed_transactions:,d }}</h4>
+                                <small class="text-muted">Failed</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3">
+                                <h4 class="text-primary mb-1">{{ today_signups:,d }}</h4>
+                                <small class="text-muted">New Users</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity and High-Risk Transactions -->
+    <div class="row mb-4">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Recent Transactions</h6>
+                    <a href="{{ url_for('admin.transactions') }}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_transactions %}
+                    <div class="list-group list-group-flush">
+                        {% for transaction in recent_transactions %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div class="d-flex align-items-center">
+                                <div class="me-3">
+                                    {% if transaction.transaction_type == 'transfer' %}
+                                        <i class="fas fa-exchange-alt text-primary"></i>
+                                    {% elif transaction.transaction_type == 'deposit' %}
+                                        <i class="fas fa-plus text-success"></i>
+                                    {% elif transaction.transaction_type == 'withdrawal' %}
+                                        <i class="fas fa-minus text-danger"></i>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">
+                                        {{ transaction.transaction_type.title() }} - {{ transaction.amount|currency }}
+                                    </div>
+                                    <small class="text-muted">
+                                        {{ transaction.created_at.strftime('%H:%M') }} • 
+                                        {% if transaction.sender %}{{ transaction.sender.username }}{% endif %}
+                                        {% if transaction.receiver %}→ {{ transaction.receiver.username }}{% endif %}
+                                    </small>
+                                </div>
+                            </div>
+                            <span class="badge bg-{{ 'success' if transaction.status == 'completed' else ('warning' if transaction.status == 'pending' else 'danger') }}">
+                                {{ transaction.status.title() }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No recent transactions</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 text-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>High-Risk Transactions
+                    </h6>
+                    <a href="{{ url_for('admin.transactions', status='pending') }}" class="btn btn-sm btn-outline-warning">Review All</a>
+                </div>
+                <div class="card-body">
+                    {% if high_risk_transactions %}
+                    <div class="list-group list-group-flush">
+                        {% for transaction in high_risk_transactions %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div class="d-flex align-items-center">
+                                <div class="me-3">
+                                    <i class="fas fa-flag text-danger"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ transaction.amount|currency }}</div>
+                                    <small class="text-muted">
+                                        Risk Score: {{ transaction.risk_score }}% • 
+                                        {{ transaction.created_at.strftime('%d %b %H:%M') }}
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <form method="POST" action="{{ url_for('admin.approve_transaction', transaction_id=transaction.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No high-risk transactions</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Users and Quick Actions -->
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Recent Users</h6>
+                    <a href="{{ url_for('admin.users') }}" class="btn btn-sm btn-outline-primary">Manage Users</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_users %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Email</th>
+                                    <th>Balance</th>
+                                    <th>Joined</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in recent_users %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm bg-primary rounded-circle d-flex align-items-center justify-content-center me-2">
+                                                <span class="text-white small">{{ user.username[0].upper() }}</span>
+                                            </div>
+                                            <strong>{{ user.username }}</strong>
+                                        </div>
+                                    </td>
+                                    <td>{{ user.email }}</td>
+                                    <td>{{ user.balance|currency }}</td>
+                                    <td>{{ user.created_at.strftime('%d %b %Y') }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'danger' if user.is_suspended else 'success' }}">
+                                            {{ 'Suspended' if user.is_suspended else 'Active' }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No recent users</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('admin.users') }}" class="btn btn-outline-primary">
+                            <i class="fas fa-users me-2"></i>Manage Users
+                        </a>
+                        <a href="{{ url_for('admin.transactions') }}" class="btn btn-outline-info">
+                            <i class="fas fa-exchange-alt me-2"></i>View Transactions
+                        </a>
+                        <a href="{{ url_for('admin.analytics') }}" class="btn btn-outline-success">
+                            <i class="fas fa-chart-line me-2"></i>Analytics
+                        </a>
+                        <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline-warning">
+                            <i class="fas fa-clipboard-list me-2"></i>Audit Logs
+                        </a>
+                        <a href="{{ url_for('admin.system_health') }}" class="btn btn-outline-danger">
+                            <i class="fas fa-heartbeat me-2"></i>System Health
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Transaction Status Chart
+    const ctx = document.getElementById('transactionChart').getContext('2d');
+    const transactionChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Completed', 'Pending', 'Failed'],
+            datasets: [{
+                data: [{{ completed_transactions }}, {{ pending_transactions }}, {{ failed_transactions }}],
+                backgroundColor: ['#28a745', '#ffc107', '#dc3545'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+    
+    // Period selector functionality
+    document.querySelectorAll('[data-period]').forEach(button => {
+        button.addEventListener('click', function() {
+            // Remove active class from all buttons
+            document.querySelectorAll('[data-period]').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Add active class to clicked button
+            this.classList.add('active');
+            
+            // Update chart data based on period
+            const period = this.dataset.period;
+            updateChartData(period);
+        });
+    });
+    
+    function updateChartData(period) {
+        // In a real application, this would fetch data from the server
+        // For demo purposes, we'll use static data
+        let data;
+        switch(period) {
+            case 'today':
+                data = [{{ completed_transactions }}, {{ pending_transactions }}, {{ failed_transactions }}];
+                break;
+            case 'week':
+                data = [{{ completed_transactions * 7 }}, {{ pending_transactions * 2 }}, {{ failed_transactions * 3 }}];
+                break;
+            case 'month':
+                data = [{{ completed_transactions * 30 }}, {{ pending_transactions * 5 }}, {{ failed_transactions * 10 }}];
+                break;
+        }
+        
+        transactionChart.data.datasets[0].data = data;
+        transactionChart.update();
+    }
+    
+    // Auto-refresh dashboard every 30 seconds
+    setInterval(() => {
+        // In production, you might want to fetch updated data via AJAX
+        // For now, we'll just update the timestamp
+        const now = new Date();
+        console.log('Dashboard refreshed at:', now.toLocaleTimeString());
+    }, 30000);
+    
+    // Real-time notifications simulation
+    function showNotification(message, type = 'info') {
+        const alertHtml = `
+            <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                <i class="fas fa-bell me-2"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        const alertContainer = document.querySelector('.container-fluid');
+        alertContainer.insertAdjacentHTML('afterbegin', alertHtml);
+        
+        // Auto-dismiss after 5 seconds
+        setTimeout(() => {
+            const alert = alertContainer.querySelector('.alert');
+            if (alert) {
+                const bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            }
+        }, 5000);
+    }
+    
+    // Simulate real-time updates
+    setTimeout(() => {
+        if ({{ pending_transactions }} > 10) {
+            showNotification('High number of pending transactions detected. Review recommended.', 'warning');
+        }
+    }, 5000);
+</script>
+{% endblock %}

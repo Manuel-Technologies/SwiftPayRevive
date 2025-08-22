@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SwiftPay{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Welcome Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1">Welcome back, {{ user.username }}!</h2>
+                    <p class="text-muted mb-0">Account: {{ user.account_number }}</p>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted d-block">Last login</small>
+                    <small class="text-muted">{{ user.last_login.strftime('%d %b %Y, %I:%M %p') }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Balance Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Current Balance</h6>
+                            <h3 class="card-title mb-0">{{ user.balance|currency }}</h3>
+                        </div>
+                        <i class="fas fa-wallet fa-2x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Monthly Received</h6>
+                            <h3 class="card-title mb-0">{{ monthly_received|currency }}</h3>
+                        </div>
+                        <i class="fas fa-arrow-down fa-2x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-subtitle mb-1 text-white-50">Referral Earnings</h6>
+                            <h3 class="card-title mb-0">{{ referral_earnings|currency }}</h3>
+                        </div>
+                        <i class="fas fa-users fa-2x opacity-75"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h5 class="mb-3">Quick Actions</h5>
+            <div class="row g-3">
+                <div class="col-sm-6 col-md-3">
+                    <a href="{{ url_for('user.transfer') }}" class="btn btn-outline-primary w-100 py-3">
+                        <i class="fas fa-exchange-alt fa-2x mb-2 d-block"></i>
+                        Send Money
+                    </a>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <a href="{{ url_for('user.add_funds') }}" class="btn btn-outline-success w-100 py-3">
+                        <i class="fas fa-plus-circle fa-2x mb-2 d-block"></i>
+                        Add Funds
+                    </a>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <a href="{{ url_for('user.withdraw') }}" class="btn btn-outline-danger w-100 py-3">
+                        <i class="fas fa-minus-circle fa-2x mb-2 d-block"></i>
+                        Withdraw
+                    </a>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <a href="{{ url_for('user.transactions') }}" class="btn btn-outline-info w-100 py-3">
+                        <i class="fas fa-history fa-2x mb-2 d-block"></i>
+                        History
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions & Referral Info -->
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Recent Transactions</h6>
+                    <a href="{{ url_for('user.transactions') }}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_transactions %}
+                        <div class="list-group list-group-flush">
+                            {% for transaction in recent_transactions %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <div class="d-flex align-items-center">
+                                    <div class="me-3">
+                                        {% if transaction.transaction_type == 'transfer' and transaction.from_user_id == user.id %}
+                                            <i class="fas fa-arrow-up text-danger"></i>
+                                        {% elif transaction.transaction_type == 'transfer' and transaction.to_user_id == user.id %}
+                                            <i class="fas fa-arrow-down text-success"></i>
+                                        {% elif transaction.transaction_type == 'deposit' %}
+                                            <i class="fas fa-plus text-success"></i>
+                                        {% elif transaction.transaction_type == 'withdrawal' %}
+                                            <i class="fas fa-minus text-danger"></i>
+                                        {% elif transaction.transaction_type == 'referral_bonus' %}
+                                            <i class="fas fa-gift text-warning"></i>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <div class="fw-semibold">
+                                            {% if transaction.transaction_type == 'transfer' %}
+                                                {% if transaction.from_user_id == user.id %}
+                                                    Sent to {{ transaction.receiver.username }}
+                                                {% else %}
+                                                    Received from {{ transaction.sender.username }}
+                                                {% endif %}
+                                            {% elif transaction.transaction_type == 'deposit' %}
+                                                Account Funding
+                                            {% elif transaction.transaction_type == 'withdrawal' %}
+                                                Bank Withdrawal
+                                            {% elif transaction.transaction_type == 'referral_bonus' %}
+                                                Referral Bonus
+                                            {% endif %}
+                                        </div>
+                                        <small class="text-muted">
+                                            {{ transaction.created_at.strftime('%d %b %Y, %I:%M %p') }}
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold 
+                                        {% if transaction.transaction_type == 'transfer' and transaction.from_user_id == user.id %}
+                                            text-danger
+                                        {% else %}
+                                            text-success
+                                        {% endif %}">
+                                        {% if transaction.transaction_type == 'transfer' and transaction.from_user_id == user.id %}
+                                            -{{ transaction.amount|currency }}
+                                        {% else %}
+                                            +{{ transaction.amount|currency }}
+                                        {% endif %}
+                                    </div>
+                                    <small class="badge bg-{{ 'success' if transaction.status == 'completed' else ('warning' if transaction.status == 'pending' else 'danger') }}">
+                                        {{ transaction.status.title() }}
+                                    </small>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">No transactions yet</p>
+                            <a href="{{ url_for('user.transfer') }}" class="btn btn-primary">Make Your First Transfer</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <!-- Referral Section -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-users me-2"></i>Refer & Earn
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <p class="card-text">Invite friends and both of you get ₦1,000!</p>
+                    <div class="mb-3">
+                        <label class="form-label small">Your Referral Code</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" id="referralCode" value="{{ user.referral_code }}" readonly>
+                            <button class="btn btn-outline-secondary" type="button" onclick="copyReferralCode()">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-sm w-100" onclick="shareReferralCode()">
+                        <i class="fas fa-share me-2"></i>Share Code
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Account Info -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Account Info
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 small">
+                        <div class="col-6 text-muted">Account Number:</div>
+                        <div class="col-6 fw-semibold">{{ user.account_number }}</div>
+                        
+                        <div class="col-6 text-muted">Username:</div>
+                        <div class="col-6 fw-semibold">{{ user.username }}</div>
+                        
+                        <div class="col-6 text-muted">Email:</div>
+                        <div class="col-6 fw-semibold">{{ user.email }}</div>
+                        
+                        <div class="col-6 text-muted">Member Since:</div>
+                        <div class="col-6 fw-semibold">{{ user.created_at.strftime('%b %Y') }}</div>
+                        
+                        {% if user.phone_number %}
+                        <div class="col-6 text-muted">Phone:</div>
+                        <div class="col-6 fw-semibold">{{ user.phone_number }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function copyReferralCode() {
+        const referralCode = document.getElementById('referralCode');
+        referralCode.select();
+        referralCode.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(referralCode.value);
+        
+        // Show feedback
+        const button = event.target.closest('button');
+        const originalHTML = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-check"></i>';
+        button.classList.remove('btn-outline-secondary');
+        button.classList.add('btn-success');
+        
+        setTimeout(() => {
+            button.innerHTML = originalHTML;
+            button.classList.remove('btn-success');
+            button.classList.add('btn-outline-secondary');
+        }, 2000);
+    }
+    
+    function shareReferralCode() {
+        const referralCode = '{{ user.referral_code }}';
+        const shareText = `Join SwiftPay with my referral code ${referralCode} and we both get ₦1,000! Fast, secure money transfers in Nigeria. Sign up now!`;
+        
+        if (navigator.share) {
+            navigator.share({
+                title: 'Join SwiftPay',
+                text: shareText,
+                url: window.location.origin + '/auth/signup?ref=' + referralCode
+            });
+        } else {
+            // Fallback to copying to clipboard
+            navigator.clipboard.writeText(shareText);
+            alert('Referral message copied to clipboard!');
+        }
+    }
+    
+    // Auto-refresh balance every 30 seconds
+    setInterval(() => {
+        // In a production app, you might want to make an AJAX call to update the balance
+        // For now, we'll just add a subtle indication that the page is live
+        const balanceCard = document.querySelector('.bg-primary');
+        balanceCard.style.opacity = '0.8';
+        setTimeout(() => {
+            balanceCard.style.opacity = '1';
+        }, 200);
+    }, 30000);
+</script>
+{% endblock %}
